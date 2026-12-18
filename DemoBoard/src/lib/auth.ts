@@ -10,7 +10,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
-import { getDb } from "./db";
+import { sql } from "./db";
 
 const scryptAsync = promisify<string, Buffer, number, Buffer>(scrypt);
 
@@ -40,13 +40,12 @@ const hashToken = (token: string) =>
 
 export async function createSession(userId: number) {
   const token = randomBytes(32).toString("hex");
-  const now = Date.now();
-  const db = getDb();
 
-  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now);
-  db.prepare(
-    "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-  ).run(hashToken(token), userId, now + SESSION_SECONDS * 1000);
+  await sql`DELETE FROM sessions WHERE expires_at <= now()`;
+  await sql`
+    INSERT INTO sessions (token_hash, user_id, expires_at)
+    VALUES (${hashToken(token)}, ${userId},
+            now() + make_interval(secs => ${SESSION_SECONDS}))`;
 
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -61,9 +60,7 @@ export async function destroySession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (token) {
-    getDb()
-      .prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .run(hashToken(token));
+    await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token)}`;
   }
   cookieStore.delete(SESSION_COOKIE);
 }
@@ -72,16 +69,13 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  // 만료 확인에 현재 시각을 쓰므로 사전 렌더링하지 않고 요청 시점에 실행한다.
+  // 세션은 사전 렌더링하지 않고 항상 요청 시점에 확인한다.
   await connection();
 
-  const row = getDb()
-    .prepare(
-      `SELECT u.id, u.username
-         FROM sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token_hash = ? AND s.expires_at > ?`,
-    )
-    .get(hashToken(token), Date.now()) as User | undefined;
+  const [row] = await sql<User>`
+    SELECT u.id, u.username
+      FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()`;
   return row ?? null;
 });
 

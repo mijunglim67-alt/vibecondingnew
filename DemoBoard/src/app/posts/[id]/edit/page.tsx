@@ -19,7 +19,7 @@ async function EditPost({ params }: Pick<Props, "params">) {
 
   return (
     <PostForm
-      key={`${post.id}-${post.updated_at}`}
+      key={`${post.id}-${post.updated_at?.getTime()}`}
       post={{ id: post.id, title: post.title, content: post.content }}
     />
   );

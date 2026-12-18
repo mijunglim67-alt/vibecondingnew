@@ -4,4 +4,4 @@ const formatter = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
 });
 
-export const formatDate = (timestamp: number) => formatter.format(timestamp);
+export const formatDate = (date: Date) => formatter.format(date);

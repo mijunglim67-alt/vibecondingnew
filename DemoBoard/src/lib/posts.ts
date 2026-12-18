@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { getDb } from "./db";
+import { sql } from "./db";
 
 export const PAGE_SIZE = 10;
 
@@ -8,7 +8,7 @@ export type PostSummary = {
   id: number;
   title: string;
   username: string;
-  created_at: number;
+  created_at: Date;
   comment_count: number;
 };
 
@@ -18,8 +18,8 @@ export type Post = {
   title: string;
   content: string;
   username: string;
-  created_at: number;
-  updated_at: number | null;
+  created_at: Date;
+  updated_at: Date | null;
 };
 
 export type Comment = {
@@ -27,64 +27,48 @@ export type Comment = {
   user_id: number;
   content: string;
   username: string;
-  created_at: number;
+  created_at: Date;
 };
 
-// connection(): SQLite 조회는 동기 작업이라, 빌드 때 미리 렌더링되지 않고
-// 항상 요청 시점에 실행되도록 명시한다.
+// connection(): 빌드 때 미리 렌더링되지 않고 항상 요청 시점에 조회하도록 명시한다.
 
 export async function listPosts(query: string, requestedPage: number) {
   await connection();
-  const db = getDb();
-  const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
-  const where = `WHERE p.title LIKE :pattern ESCAPE '\\' OR p.content LIKE :pattern ESCAPE '\\'`;
+  const pattern = `%${query.replaceAll("\0", "").replace(/[\\%_]/g, "\\$&")}%`;
 
-  const { total } = db
-    .prepare(`SELECT COUNT(*) AS total FROM posts p ${where}`)
-    .get({ pattern }) as { total: number };
+  const [{ total }] = await sql<{ total: number }>`
+    SELECT COUNT(*)::int AS total FROM posts
+     WHERE title ILIKE ${pattern} OR content ILIKE ${pattern}`;
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(Math.max(1, requestedPage), pageCount);
 
-  const posts = db
-    .prepare(
-      `SELECT p.id, p.title, p.created_at, u.username,
-              (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count
-         FROM posts p JOIN users u ON u.id = p.user_id
-         ${where}
-        ORDER BY p.id DESC
-        LIMIT :limit OFFSET :offset`,
-    )
-    .all({
-      pattern,
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
-    }) as PostSummary[];
+  const posts = await sql<PostSummary>`
+    SELECT p.id, p.title, p.created_at, u.username,
+           (SELECT COUNT(*)::int FROM comments c WHERE c.post_id = p.id) AS comment_count
+      FROM posts p JOIN users u ON u.id = p.user_id
+     WHERE p.title ILIKE ${pattern} OR p.content ILIKE ${pattern}
+     ORDER BY p.id DESC
+     LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`;
 
   return { posts, total, page, pageCount };
 }
 
 export async function getPost(id: string): Promise<Post | null> {
   await connection();
-  if (!/^\d{1,15}$/.test(id)) return null;
-  const row = getDb()
-    .prepare(
-      `SELECT p.*, u.username
-         FROM posts p JOIN users u ON u.id = p.user_id
-        WHERE p.id = ?`,
-    )
-    .get(Number(id)) as Post | undefined;
+  if (!/^\d{1,9}$/.test(id)) return null;
+  const [row] = await sql<Post>`
+    SELECT p.*, u.username
+      FROM posts p JOIN users u ON u.id = p.user_id
+     WHERE p.id = ${Number(id)}`;
   return row ?? null;
 }
 
 export async function listComments(postId: number): Promise<Comment[]> {
   await connection();
-  return getDb()
-    .prepare(
-      `SELECT c.id, c.user_id, c.content, c.created_at, u.username
-         FROM comments c JOIN users u ON u.id = c.user_id
-        WHERE c.post_id = ?
-        ORDER BY c.id`,
-    )
-    .all(postId) as Comment[];
+  return sql<Comment>`
+    SELECT c.id, c.user_id, c.content, c.created_at, u.username
+      FROM comments c JOIN users u ON u.id = c.user_id
+     WHERE c.post_id = ${postId}
+     ORDER BY c.id`;
 }

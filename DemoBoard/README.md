@@ -1,13 +1,14 @@
 # DemoBoard
 
-Next.js(App Router) · TypeScript · shadcn/ui · SQLite로 만든 게시판입니다.
+Next.js(App Router) · TypeScript · shadcn/ui · Neon(PostgreSQL)으로 만든 게시판입니다.
 
 ## 실행
 
-Node.js 22.13 이상이 필요합니다.
+Node.js 22.13 이상이 필요합니다. `.env.example`을 `.env`로 복사해 Neon 접속 문자열을 넣은 뒤 실행하세요.
 
 ```bash
 npm install
+npm run db:setup   # 최초 1회, 테이블 생성
 npm run dev
 ```
 
@@ -22,9 +23,9 @@ http://localhost:3000 에서 확인합니다.
 
 ## 데이터
 
-첫 요청 때 `data/board.db`(SQLite)가 자동으로 만들어집니다. 초기화하려면 서버를 끄고 `data` 폴더를 지우세요.
+Neon PostgreSQL에 저장됩니다. `.env`에는 비밀번호가 들어 있으므로 커밋하지 마세요(`.gitignore`에 등록됨).
 
-배포할 때는 파일이 유지되는 서버와 HTTPS가 필요합니다. Vercel 같은 서버리스 환경에서는 파일이 보존되지 않으므로 외부 DB로 바꿔야 합니다.
+배포할 때는 호스팅 환경 변수에 `DATABASE_URL`을 등록하고 HTTPS로 서비스해야 합니다.
 
 ## 구조
 
@@ -32,6 +33,7 @@ http://localhost:3000 에서 확인합니다.
 | --- | --- |
 | `src/app/actions.ts` | 회원·게시글·댓글 처리(Server Actions) |
 | `src/lib/auth.ts` | 비밀번호 해시, 세션 |
-| `src/lib/db.ts` | DB 연결과 테이블 |
+| `src/lib/db.ts` | DB 연결 |
+| `scripts/setup-db.mjs` | 테이블 생성 |
 | `src/lib/posts.ts` | 게시글·댓글 조회 |
 | `src/components/ui` | shadcn/ui 컴포넌트 |

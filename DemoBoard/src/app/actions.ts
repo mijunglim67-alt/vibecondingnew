@@ -9,7 +9,7 @@ import {
   requireUser,
   verifyPassword,
 } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { sql } from "@/lib/db";
 import {
   COMMENT_MAX,
   CONTENT_MAX,
@@ -24,7 +24,14 @@ export type FormState = { error: string } | null;
 
 function text(formData: FormData, name: string): string {
   const value = formData.get(name);
-  return typeof value === "string" ? value : "";
+  // PostgreSQL의 TEXT에는 NUL 문자를 저장할 수 없다.
+  return typeof value === "string" ? value.replaceAll("\0", "") : "";
+}
+
+// 잘못된 값은 어떤 행과도 일치하지 않는 0으로 바꾼다.
+function readId(formData: FormData, name: string): number {
+  const value = text(formData, name);
+  return /^\d{1,9}$/.test(value) ? Number(value) : 0;
 }
 
 const readUsername = (formData: FormData) =>
@@ -55,15 +62,14 @@ export async function signup(
   }
 
   const passwordHash = await hashPassword(password);
-  const result = getDb()
-    .prepare(
-      `INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)
-       ON CONFLICT(username) DO NOTHING`,
-    )
-    .run(username, passwordHash, Date.now());
-  if (result.changes === 0) return { error: "이미 사용 중인 아이디입니다." };
+  const [user] = await sql<{ id: number }>`
+    INSERT INTO users (username, password_hash)
+    VALUES (${username}, ${passwordHash})
+    ON CONFLICT (username) DO NOTHING
+    RETURNING id`;
+  if (!user) return { error: "이미 사용 중인 아이디입니다." };
 
-  await createSession(Number(result.lastInsertRowid));
+  await createSession(user.id);
   redirect("/");
 }
 
@@ -72,11 +78,9 @@ export async function login(
   formData: FormData,
 ): Promise<FormState> {
   const password = text(formData, "password");
-  const user = getDb()
-    .prepare("SELECT id, password_hash FROM users WHERE username = ?")
-    .get(readUsername(formData)) as
-    | { id: number; password_hash: string }
-    | undefined;
+  const [user] = await sql<{ id: number; password_hash: string }>`
+    SELECT id, password_hash FROM users
+     WHERE username = ${readUsername(formData)}`;
 
   if (
     !user ||
@@ -118,12 +122,11 @@ export async function createPost(
   const { title, content, error } = readPost(formData);
   if (error) return { error };
 
-  const { lastInsertRowid } = getDb()
-    .prepare(
-      "INSERT INTO posts (user_id, title, content, created_at) VALUES (?, ?, ?, ?)",
-    )
-    .run(user.id, title, content, Date.now());
-  redirect(`/posts/${lastInsertRowid}`);
+  const [post] = await sql<{ id: number }>`
+    INSERT INTO posts (user_id, title, content)
+    VALUES (${user.id}, ${title}, ${content})
+    RETURNING id`;
+  redirect(`/posts/${post.id}`);
 }
 
 // 수정·삭제는 SQL 조건에 user_id를 넣어 작성자 본인만 가능하게 한다.
@@ -133,24 +136,23 @@ export async function updatePost(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireUser();
-  const id = Number(text(formData, "id"));
+  const id = readId(formData, "id");
   const { title, content, error } = readPost(formData);
   if (error) return { error };
 
-  const { changes } = getDb()
-    .prepare(
-      "UPDATE posts SET title = ?, content = ?, updated_at = ? WHERE id = ? AND user_id = ?",
-    )
-    .run(title, content, Date.now(), id, user.id);
-  if (changes === 0) return { error: "수정할 수 없는 게시글입니다." };
+  const updated = await sql`
+    UPDATE posts SET title = ${title}, content = ${content}, updated_at = now()
+     WHERE id = ${id} AND user_id = ${user.id}
+    RETURNING id`;
+  if (updated.length === 0) return { error: "수정할 수 없는 게시글입니다." };
   redirect(`/posts/${id}`);
 }
 
 export async function deletePost(formData: FormData) {
   const user = await requireUser();
-  getDb()
-    .prepare("DELETE FROM posts WHERE id = ? AND user_id = ?")
-    .run(Number(text(formData, "id")), user.id);
+  await sql`
+    DELETE FROM posts
+     WHERE id = ${readId(formData, "id")} AND user_id = ${user.id}`;
   redirect("/");
 }
 
@@ -167,21 +169,20 @@ export async function createComment(
     return { error: `댓글은 ${COMMENT_MAX}자까지 입력할 수 있습니다.` };
 
   // 그 사이 글이 삭제되었으면 아무것도 추가되지 않는다.
-  const { changes } = getDb()
-    .prepare(
-      `INSERT INTO comments (post_id, user_id, content, created_at)
-       SELECT id, ?, ?, ? FROM posts WHERE id = ?`,
-    )
-    .run(user.id, content, Date.now(), Number(text(formData, "postId")));
-  if (changes === 0) return { error: "삭제된 게시글입니다." };
+  const created = await sql`
+    INSERT INTO comments (post_id, user_id, content)
+    SELECT id, ${user.id}::int, ${content}::text FROM posts
+     WHERE id = ${readId(formData, "postId")}
+    RETURNING id`;
+  if (created.length === 0) return { error: "삭제된 게시글입니다." };
   refresh();
   return null;
 }
 
 export async function deleteComment(formData: FormData) {
   const user = await requireUser();
-  getDb()
-    .prepare("DELETE FROM comments WHERE id = ? AND user_id = ?")
-    .run(Number(text(formData, "id")), user.id);
+  await sql`
+    DELETE FROM comments
+     WHERE id = ${readId(formData, "id")} AND user_id = ${user.id}`;
   refresh();
 }
