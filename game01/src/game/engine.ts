@@ -245,8 +245,8 @@ export class Engine {
     const speed = PLAYER_SPEED + this.power.speed * 0.6;
     const dx = (input.x / length) * speed + clamp(input.dragX, -30, 30);
     const dy = (input.y / length) * speed + clamp(input.dragY, -30, 30);
-    p.x = clamp(p.x + dx, 18, WIDTH - 18);
-    p.y = clamp(p.y + dy, 170, HEIGHT - 24);
+    p.x = clamp(p.x + dx, 36, WIDTH - 36);
+    p.y = clamp(p.y + dy, 170, HEIGHT - 44);
     p.bank += (clamp(dx / PLAYER_SPEED, -1, 1) - p.bank) * 0.2;
 
     if (this.shotCooldown > 0) this.shotCooldown--;
@@ -258,7 +258,7 @@ export class Engine {
         const side = (i / (count - 1)) * 2 - 1;
         this.shots.push({
           x: p.x + side * width,
-          y: p.y - 18 + Math.abs(side) * 10,
+          y: p.y - 28 + Math.abs(side) * 16,
           vx: side * maxVx,
         });
       }
@@ -716,7 +716,7 @@ export class Engine {
     this.items = this.items.filter((item) => {
       item.age++;
       item.y += 1.5;
-      if (p.alive && this.phase === "playing" && within(item, p, 32)) {
+      if (p.alive && this.phase === "playing" && within(item, p, 40)) {
         this.collect(item.kind);
         return false;
       }

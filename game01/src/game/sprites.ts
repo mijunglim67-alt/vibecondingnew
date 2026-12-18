@@ -237,6 +237,9 @@ export function drawWatermelon(ctx: Ctx, b: Boss, tick: number): void {
 
 const HULL = [0, -27, 4, -15, 6, -5, 23, 9, 24, 15, 9, 13, 6, 18, -6, 18, -9, 13, -24, 15, -23, 9, -6, -5, -4, -15];
 
+/** 넓은 화면에서도 눈에 띄도록 기체를 키워 그린다 (피격 판정은 그대로 작다) */
+const SHIP_SCALE = 1.5;
+
 export function drawShip(
   ctx: Ctx,
   ship: { x: number; y: number; bank: number },
@@ -247,7 +250,7 @@ export function drawShip(
 
   ctx.save();
   ctx.translate(ship.x + 20, ship.y + 28);
-  ctx.scale(squash * 0.85, 0.85);
+  ctx.scale(squash * SHIP_SCALE * 0.85, SHIP_SCALE * 0.85);
   ctx.fillStyle = "rgba(0,0,0,.3)";
   polygon(ctx, HULL);
   ctx.fill();
@@ -256,8 +259,14 @@ export function drawShip(
   ctx.save();
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.bank * 0.1);
-  ctx.scale(squash, 1);
+  ctx.scale(squash * SHIP_SCALE, SHIP_SCALE);
   ctx.lineJoin = "round";
+
+  // 어떤 지형 위에서도 구분되도록 밝은 테두리를 먼저 깐다
+  polygon(ctx, HULL);
+  ctx.strokeStyle = "rgba(255,255,255,.9)";
+  ctx.lineWidth = 5;
+  ctx.stroke();
 
   // 엔진 불꽃: 속도 강화 단계만큼 길어진다
   const length = 13 + power.speed * 6 + (tick % 4 < 2 ? 4 : 0);
@@ -322,7 +331,7 @@ export function drawShip(
     ctx.strokeStyle = "rgba(110,255,190," + (0.6 + Math.sin(tick / 6) * 0.25) + ")";
     ctx.fillStyle = "rgba(90,255,180,.12)";
     ctx.lineWidth = 2.5;
-    ellipse(ctx, ship.x, ship.y, 32);
+    ellipse(ctx, ship.x, ship.y, 46);
     ctx.fill();
     ctx.stroke();
   }

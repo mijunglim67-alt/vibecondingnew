@@ -68,17 +68,23 @@ export function ShooterGame() {
 
   const inGame = game.phase === "playing" || game.phase === "paused";
 
+  // 좁은 창에서는 안내 카드가 게임 아래에 놓인다. 플레이 중에는 숨겨서
+  // 페이지가 스크롤되어 게임 화면이 잘리는 일을 막는다.
+  const guide = inGame ? "hidden xl:block" : "";
+
   return (
     <div className="flex w-full flex-col items-center gap-4 xl:flex-row xl:items-start xl:justify-center xl:gap-6">
-      <aside className="order-1 w-full max-w-[800px] shrink-0 xl:order-none xl:w-64">
+      <aside
+        className={`order-1 w-full max-w-[800px] shrink-0 xl:order-none xl:w-64 ${guide}`}
+      >
         <ControlsCard />
       </aside>
 
       <section
         aria-label="게임"
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-2 [--chrome:9rem] [@media(max-height:500px)]:[--chrome:6rem]"
         style={{
-          width: `min(100%, ${WIDTH}px, calc((100dvh - 9rem) * ${WIDTH / HEIGHT}))`,
+          width: `min(100%, ${WIDTH}px, calc((100dvh - var(--chrome)) * ${WIDTH / HEIGHT}))`,
         }}
       >
         <div className="flex items-end justify-between gap-2 font-mono tabular-nums">
@@ -225,7 +231,7 @@ export function ShooterGame() {
             <span className="sr-only">남은 기체</span>▲ × {game.lives}
           </span>
         </div>
-        <div className="flex flex-wrap gap-1.5" aria-label="파워업 상태">
+        <div className="flex flex-wrap gap-1.5 [@media(max-height:500px)]:hidden" aria-label="파워업 상태">
           <Badge variant={game.power.shot === MAX_SHOT ? "default" : "outline"}>
             사격 {2 ** game.power.shot}발
           </Badge>
@@ -237,7 +243,9 @@ export function ShooterGame() {
         </div>
       </section>
 
-      <aside className="order-2 w-full max-w-[800px] shrink-0 xl:order-none xl:w-64">
+      <aside
+        className={`order-2 w-full max-w-[800px] shrink-0 xl:order-none xl:w-64 ${guide}`}
+      >
         <TargetsCard />
       </aside>
     </div>

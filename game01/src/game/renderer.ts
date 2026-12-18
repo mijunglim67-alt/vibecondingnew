@@ -119,8 +119,12 @@ export class Renderer {
 
   private drawPlayer(g: Engine): void {
     const p = g.player;
-    if (!p.alive || g.phase === "title" || g.phase === "gameover") return;
+    if (!p.alive || g.phase === "gameover") return;
     const { ctx } = this;
+    if (g.phase === "title") {
+      drawShip(ctx, p, g.power, g.tick);
+      return;
+    }
 
     const r = g.reticle;
     ctx.strokeStyle = g.locked && g.tick % 8 < 4 ? "#ff3030" : "#e8f6ff";
@@ -128,8 +132,10 @@ export class Renderer {
     ctx.strokeRect(r.x - 11, r.y - 11, 22, 22);
     cross(ctx, r.x, r.y, 5);
 
-    if (p.invulnerable > 0 && g.tick % 6 < 3) return;
+    // 무적 시간에는 반투명하게 깜빡인다 (완전히 사라지지 않게)
+    ctx.globalAlpha = p.invulnerable > 0 && g.tick % 16 < 8 ? 0.55 : 1;
     drawShip(ctx, p, g.power, g.tick);
+    ctx.globalAlpha = 1;
   }
 
   private drawMessages(g: Engine): void {
