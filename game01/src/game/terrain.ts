@@ -28,11 +28,11 @@ export function biomeAt(x: number, worldY: number): Biome {
   const jitter = (noise(x / 22, worldY / 22) - 0.5) * 26;
 
   const roadOn = noise(worldY / 800, 51) > 0.45;
-  const roadX = WIDTH / 2 - Math.sin(worldY / 300) * 130;
+  const roadX = WIDTH / 2 - Math.sin(worldY / 300) * WIDTH * 0.28;
   if (roadOn && Math.abs(x - roadX) < 8) return "road";
 
   const riverX =
-    WIDTH / 2 + Math.sin(worldY / 420) * 150 + Math.sin(worldY / 170 + 1.3) * 45;
+    WIDTH / 2 + Math.sin(worldY / 420) * WIDTH * 0.3 + Math.sin(worldY / 170 + 1.3) * 45;
   const riverHalf = (noise(worldY / 600, 7) - 0.3) * 130;
   const fromRiver = Math.abs(x - riverX) + jitter - riverHalf;
   if (riverHalf > 4 && fromRiver < 0) return "water";

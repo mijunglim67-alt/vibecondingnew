@@ -104,15 +104,20 @@ export interface Boss extends Point {
 export type SoundEvent =
   | "start"
   | "shot"
+  | "shotHeavy"
+  | "enemyShot"
   | "bomb"
   | "airHit"
   | "groundHit"
   | "clang"
   | "playerHit"
   | "extend"
+  | "itemDrop"
   | "powerUp"
   | "shieldBreak"
+  | "reveal"
   | "boss"
+  | "bossHit"
   | "bossDown"
   | "gameover";
 

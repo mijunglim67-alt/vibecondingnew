@@ -1,12 +1,12 @@
 /** 논리 해상도(px). 화면 크기와 무관하게 모든 게임 계산은 이 좌표계를 쓴다. */
-export const WIDTH = 448;
-export const HEIGHT = 576;
+export const WIDTH = 800;
+export const HEIGHT = 600;
 
 /** 시뮬레이션은 고정 60Hz. 아래 속도 값은 모두 px/step 이다. */
 export const STEP_MS = 1000 / 60;
 export const SCROLL_SPEED = 1;
 
-export const PLAYER_SPEED = 3.2;
+export const PLAYER_SPEED = 4.2;
 export const PLAYER_RADIUS = 8;
 export const SHOT_SPEED = 11;
 export const SHOT_INTERVAL = 8;
@@ -16,7 +16,7 @@ export const RETICLE_DISTANCE = 150;
 export const BOMB_FLIGHT = 30;
 export const BLAST_RADIUS = 18;
 
-/** 파워업 최대 단계. 사격은 1단계, 나머지는 0단계에서 시작한다. */
+/** 파워업 최대 단계. 사격은 단계마다 2 → 4 → 8 → 16발로 늘어난다. 사격은 1단계, 나머지는 0단계에서 시작한다. */
 export const MAX_SHOT = 4;
 export const MAX_BLAST = 3;
 export const MAX_SPEED = 3;

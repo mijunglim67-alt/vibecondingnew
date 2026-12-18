@@ -71,12 +71,12 @@ const INVULNERABLE_TIME = 150;
 const SHIELD_BREAK_TIME = 70;
 const ITEM_SCORE = 500;
 
-/** 사격 단계별 탄의 [가로 위치, 가로 속도] */
-const SHOT_PATTERNS: [number, number][][] = [
-  [[-6, 0], [6, 0]],
-  [[0, 0], [-13, -0.9], [13, 0.9]],
-  [[-6, 0], [6, 0], [-13, -1.1], [13, 1.1], [-20, -2.4], [20, 2.4]],
-  [[0, 0], [-7, 0], [7, 0], [-13, -1.2], [13, 1.2], [-20, -2.6], [20, 2.6]],
+/** 사격 단계별 [퍼지는 폭, 바깥쪽 탄의 가로 속도]. 발수는 2의 단계 제곱이다. */
+const SHOT_SPREAD: [number, number][] = [
+  [6, 0],
+  [15, 0.5],
+  [22, 1.9],
+  [28, 4.2],
 ];
 
 const ITEM_NAME: Record<ItemKind, string> = {
@@ -243,19 +243,27 @@ export class Engine {
     // 대각선 이동이 더 빨라지지 않도록 정규화
     const length = Math.max(1, Math.hypot(input.x, input.y));
     const speed = PLAYER_SPEED + this.power.speed * 0.6;
-    const dx = (input.x / length) * speed + clamp(input.dragX, -14, 14);
-    const dy = (input.y / length) * speed + clamp(input.dragY, -14, 14);
+    const dx = (input.x / length) * speed + clamp(input.dragX, -30, 30);
+    const dy = (input.y / length) * speed + clamp(input.dragY, -30, 30);
     p.x = clamp(p.x + dx, 18, WIDTH - 18);
     p.y = clamp(p.y + dy, 170, HEIGHT - 24);
     p.bank += (clamp(dx / PLAYER_SPEED, -1, 1) - p.bank) * 0.2;
 
     if (this.shotCooldown > 0) this.shotCooldown--;
     if (input.shot && this.shotCooldown === 0) {
-      for (const [offset, vx] of SHOT_PATTERNS[this.power.shot - 1]) {
-        this.shots.push({ x: p.x + offset, y: p.y - 16, vx });
+      const [width, maxVx] = SHOT_SPREAD[this.power.shot - 1];
+      const count = 2 ** this.power.shot;
+      for (let i = 0; i < count; i++) {
+        // 왼쪽 끝 -1 ~ 오른쪽 끝 1
+        const side = (i / (count - 1)) * 2 - 1;
+        this.shots.push({
+          x: p.x + side * width,
+          y: p.y - 18 + Math.abs(side) * 10,
+          vx: side * maxVx,
+        });
       }
-      this.shotCooldown = SHOT_INTERVAL - (this.power.shot === MAX_SHOT ? 2 : 0);
-      this.sounds.push("shot");
+      this.shotCooldown = SHOT_INTERVAL;
+      this.sounds.push(this.power.shot >= 3 ? "shotHeavy" : "shot");
     }
 
     if (input.bomb && !this.bomb) {
@@ -324,7 +332,7 @@ export class Engine {
     const kind = this.pick(kinds);
     const count = Math.min(
       7,
-      (kind === "wing" ? 2 : 3) + Math.floor(this.area / 2),
+      (kind === "wing" ? 2 : 4) + Math.floor(this.area / 2),
     );
     const gap = kind === "plate" ? 42 : 24;
     const baseX = 50 + this.random() * (WIDTH - 100);
@@ -340,15 +348,17 @@ export class Engine {
         x: clamp(x, 24, WIDTH - 24),
       });
     }
-    this.waveTimer = Math.max(95, 210 - this.area * 14) + this.random() * 50;
+    this.waveTimer = Math.max(70, 150 - this.area * 10) + this.random() * 40;
   }
 
   private spawnAir(kind: AirKind, x: number): void {
     const toPlayer = Math.sign(this.player.x - x) || 1;
+    // 화면이 넓으므로 멀리서 나온 적일수록 빠르게 다가온다
+    const approach = clamp((this.player.x - x) / 130, -2.2, 2.2);
     const speed = 1 + Math.min(0.5, this.area * 0.05);
     const velocity: Record<AirKind, [number, number]> = {
-      ring: [toPlayer * 0.8, 2.7 * speed],
-      dart: [toPlayer * 0.6, 3.1 * speed],
+      ring: [approach, 2.7 * speed],
+      dart: [approach, 3.1 * speed],
       orb: [toPlayer * 1.2, 2.1 * speed],
       wing: [0, 4 * speed],
       plate: [0, 2.9],
@@ -396,7 +406,7 @@ export class Engine {
         dead: false,
       });
     }
-    this.groundTimer = Math.max(48, 92 - this.area * 5) + this.random() * 40;
+    this.groundTimer = Math.max(30, 58 - this.area * 4) + this.random() * 26;
   }
 
   // ── 공중전 ──────────────────────────────────────────────────
@@ -513,7 +523,7 @@ export class Engine {
       part.hp--;
       const at = { x: this.boss.x + part.dx, y: this.boss.y + part.dy };
       this.explode(at.x, at.y, 30, false);
-      this.sounds.push("groundHit");
+      this.sounds.push("bossHit");
       if (part.hp <= 0) {
         this.addScore(part.core ? 4000 * this.area : 1000, at);
         if (part.core) this.defeatBoss();
@@ -531,6 +541,7 @@ export class Engine {
       if (g.hidden) {
         // 첫 폭격은 숨은 탑을 드러내고, 두 번째에 파괴된다
         g.hidden = false;
+        this.sounds.push("reveal");
         continue;
       }
       g.dead = true;
@@ -593,7 +604,7 @@ export class Engine {
     if (b.state === "enter") {
       if (b.y >= 130) this.setBossState(b, "fight");
     } else if (b.state === "fight") {
-      b.vx = Math.cos(b.stateAge / 90) * 0.9;
+      b.vx = Math.cos(b.stateAge / 90) * 1.7;
       b.vy = Math.sin(b.stateAge / 60) * 0.25;
       this.bossFire(b);
       if (b.stateAge > BOSS_TIME_LIMIT) this.setBossState(b, "leave");
@@ -691,6 +702,7 @@ export class Engine {
     if (!shield) kinds.push("shield");
     // 전부 최대면 점수용으로 사격 아이템을 준다
     const kind = kinds.length > 0 ? this.pick(kinds) : "shot";
+    this.sounds.push("itemDrop");
     this.items.push({
       kind,
       x: clamp(at.x, 30, WIDTH - 30),
@@ -729,6 +741,7 @@ export class Engine {
     const p = this.player;
     if (!p.alive || this.phase !== "playing") return;
     if (within(from, p, 70)) return;
+    this.sounds.push("enemyShot");
     const speed = Math.min(4.2, 2.5 + this.area * 0.15);
     const angle = Math.atan2(p.y - from.y, p.x - from.x) + spread;
     this.bullets.push({

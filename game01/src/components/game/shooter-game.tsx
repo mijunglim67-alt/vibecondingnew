@@ -69,8 +69,8 @@ export function ShooterGame() {
   const inGame = game.phase === "playing" || game.phase === "paused";
 
   return (
-    <div className="flex w-full items-start justify-center gap-6">
-      <aside className="hidden w-64 shrink-0 lg:block">
+    <div className="flex w-full flex-col items-center gap-4 xl:flex-row xl:items-start xl:justify-center xl:gap-6">
+      <aside className="order-1 w-full max-w-[800px] shrink-0 xl:order-none xl:w-64">
         <ControlsCard />
       </aside>
 
@@ -78,7 +78,7 @@ export function ShooterGame() {
         aria-label="게임"
         className="flex flex-col gap-2"
         style={{
-          width: `min(100%, calc((100dvh - 9rem) * ${WIDTH / HEIGHT}))`,
+          width: `min(100%, ${WIDTH}px, calc((100dvh - 9rem) * ${WIDTH / HEIGHT}))`,
         }}
       >
         <div className="flex items-end justify-between gap-2 font-mono tabular-nums">
@@ -226,7 +226,9 @@ export function ShooterGame() {
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5" aria-label="파워업 상태">
-          <PowerBadge label="사격" level={game.power.shot} max={MAX_SHOT} />
+          <Badge variant={game.power.shot === MAX_SHOT ? "default" : "outline"}>
+            사격 {2 ** game.power.shot}발
+          </Badge>
           <PowerBadge label="폭격" level={game.power.blast} max={MAX_BLAST} />
           <PowerBadge label="속도" level={game.power.speed} max={MAX_SPEED} />
           <Badge variant={game.power.shield ? "default" : "outline"}>
@@ -235,7 +237,7 @@ export function ShooterGame() {
         </div>
       </section>
 
-      <aside className="hidden w-64 shrink-0 lg:block">
+      <aside className="order-2 w-full max-w-[800px] shrink-0 xl:order-none xl:w-64">
         <TargetsCard />
       </aside>
     </div>

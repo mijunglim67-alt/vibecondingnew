@@ -93,6 +93,10 @@ export class GameRunner {
       if (sound === "playerHit" || sound === "gameover") this.saveHighScore();
     }
     this.engine.sounds = [];
+    const { phase, boss } = this.engine;
+    this.audio.updateMusic(
+      phase !== "playing" ? null : boss ? "boss" : "stage",
+    );
 
     this.renderer.draw(this.engine);
     this.publish();
